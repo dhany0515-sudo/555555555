@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>روبوت كوزمو - استماع مستمر (موبايل)</title>
+    <style>
+        body {
+            background-color: #0d0d0d;
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: sans-serif;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* === شاشة البداية (زر اللمسة الأولى للموبايل) === */
+        #start-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        #start-btn {
+            background: #00aaff;
+            border: none;
+            padding: 20px 40px;
+            border-radius: 30px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #fff;
+            box-shadow: 0 0 30px #0055ff;
+            cursor: pointer;
+            transition: transform 0.2s;
+            touch-action: manipulation;
+        }
+        #start-btn:active { transform: scale(0.9); }
+
+        .sub-text {
+            color: #aaa;
+            font-size: 14px;
+            text-align: center;
+        }
+
+        /* === جسم الروبوت === */
+        .robot-container {
+            background: #1c1c1c;
+            padding: 5vw 10vw 8vw 10vw;
+            border-radius: 5vw;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2vw;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.9);
+            position: relative;
+            border: 2px solid #2a2a2a;
+            max-width: 90vw;
+        }
+
+        .eyes-row {
+            display: flex;
+            gap: 10vw;
+            justify-content: center;
+        }
+
+        .eye {
+            width: 25vw;
+            height: 25vw;
+            max-width: 120px;
+            max-height: 120px;
+            min-width: 60px;
+            min-height: 60px;
+            background-color: #6beff2;
+            border-radius: 50%;
+            position: relative;
+            box-shadow: inset 0 0 30px #0055ff, 0 0 40px #0055ff, 0 0 80px #0055ff;
+            transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        /* === شريط الفوليوم === */
+        .vu-meter-container {
+            display: flex;
+            justify-content: center;
+            gap: 2vw;
+            margin-top: 3vw;
+            width: 100%;
+        }
+
+        .vu-bar-wrapper {
+            width: 35vw;
+            max-width: 140px;
+            height: 8px;
+            background: #2a2a2a;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+        }
+
+        .vu-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00aaff, #0055ff);
+            border-radius: 20px;
+            box-shadow: 0 0 20px #0055ff;
+            transition: width 0.05s linear;
+        }
+
+        /* === تعبيرات العيون === */
+        @keyframes think-expression {
+            0% { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+            15% { transform: translate(30px, -20px) rotate(15deg) scale(1.1); }
+            30% { transform: translate(-30px, 20px) rotate(-15deg) scale(0.9); }
+            45% { transform: translate(0px, -30px) rotate(5deg) scale(1); }
+            60% { transform: translate(-40px, 0px) rotate(-20deg) scale(1.2); }
+            80% { transform: translate(40px, 10px) rotate(10deg) scale(0.95); }
+            100% { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+        }
+
+        .eye.thinking {
+            animation: think-expression 3.5s infinite ease-in-out, blink 4s infinite;
+        }
+
+        @keyframes listening-pulse {
+            0% { box-shadow: inset 0 0 30px #0055ff, 0 0 40px #0055ff, 0 0 80px #0055ff; background-color: #6beff2; }
+            100% { box-shadow: inset 0 0 60px #00aaff, 0 0 80px #00aaff, 0 0 150px #00aaff; background-color: #aaffff; transform: scale(1.05); }
+        }
+
+        .eye.listening {
+            animation: listening-pulse 0.5s infinite alternate, blink 4s infinite;
+            transform: translate(0px, 0px) rotate(0deg) scale(1);
+        }
+
+        @keyframes confusion-shake {
+            0% { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+            20% { transform: translate(-10px, -5px) rotate(-10deg) scale(0.9); }
+            40% { transform: translate(10px, 5px) rotate(10deg) scale(1.1); }
+            60% { transform: translate(-10px, 5px) rotate(-5deg) scale(0.95); }
+            80% { transform: translate(10px, -5px) rotate(5deg) scale(1.05); }
+            100% { transform: translate(0px, 0px) rotate(0deg) scale(1); }
+        }
+
+        .eye.confused {
+            animation: confusion-shake 1s ease-in-out 3, blink 4s infinite;
+            background-color: #ffcc00;
+            box-shadow: inset 0 0 30px #ff5500, 0 0 40px #ff5500, 0 0 80px #ff5500;
+        }
+
+        @keyframes blink {
+            0%, 96%, 98%, 100% { transform: scaleY(1); }
+            97% { transform: scaleY(0.05); }
+        }
+
+        #status {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #aaa;
+            font-size: 12px;
+            background: #111;
+            padding: 5px 10px;
+            border-radius: 15px;
+            border: 1px solid #333;
+            z-index: 10;
+            font-family: sans-serif;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- شاشة البداية (زر واحد فقط) -->
+    <div id="start-screen">
+        <button id="start-btn">ابدأ الروبوت</button>
+        <div class="sub-text">اضغط مرة واحدة ليبدأ الاستماع المستمر</div>
+    </div>
+
+    <!-- الروبوت -->
+    <div class="robot-container" style="display:none;" id="robot-main">
+        <div class="eyes-row">
+            <div class="eye thinking" id="eyeLeft"></div>
+            <div class="eye thinking" id="eyeRight"></div>
+        </div>
+        <div class="vu-meter-container">
+            <div class="vu-bar-wrapper"><div class="vu-bar-fill" id="vuLeft"></div></div>
+            <div class="vu-bar-wrapper"><div class="vu-bar-fill" id="vuRight"></div></div>
+        </div>
+    </div>
+
+    <div id="status" style="display:none;">🤖 جاري التفكير...</div>
+
+    <script>
+        // === روابط الصوت (عدلها حسب رغبتك) ===
+        const AUDIO_THINK_URL = "https://www.example.com/123.mp3"; 
+        const AUDIO_BOREDOM_URL = "https://www.example.com/zehaq.mp3"; 
+        const AUDIO_ERROR_URL = "https://www.example.com/mish_fahim.mp3";
+
+        const eyes = document.querySelectorAll('.eye');
+        const statusMsg = document.getElementById('status');
+        const vuLeft = document.getElementById('vuLeft');
+        const vuRight = document.getElementById('vuRight');
+        const startScreen = document.getElementById('start-screen');
+        const startBtn = document.getElementById('start-btn');
+        const robotMain = document.getElementById('robot-main');
+
+        let audioContext;
+        let analyser;
+        let dataArray;
+        let isIdleMode = true;
+        let idleAudio = null;
+        let boredomAudio = null;
+        let silenceTimer = null;
+        let isBoredomPlaying = false;
+        let isStarted = false;
+
+        // === زر البداية (لتفعيل الموبايل) ===
+        startBtn.addEventListener('click', async function() {
+            if (isStarted) return;
+            isStarted = true;
+            
+            startScreen.style.display = 'none';
+            robotMain.style.display = 'flex';
+            statusMsg.style.display = 'block';
+
+            await initAudioListener();
+            startIdleMode();
+            startSpeechRecognition();
+        });
+
+        // === دوال الصوت والتحليل ===
+        async function initAudioListener() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                const source = audioContext.createMediaStreamSource(stream);
+                source.connect(analyser);
+                analyser.fftSize = 256;
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                
+                updateVolumeBar();
+                checkVolume();
+            } catch (err) {
+                console.error("خطأ في الميكروفون:", err);
+                statusMsg.innerText = "❌ خطأ في المايك (اضغط السماح)";
+            }
+        }
+
+        // تحديث شريط الفوليوم
+        function updateVolumeBar() {
+            if (!analyser) return;
+            
+            analyser.getByteFrequencyData(dataArray);
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+            }
+            let average = sum / dataArray.length;
+            const threshold = 15;
+
+            let volumePercent = 0;
+            if (average > threshold) {
+                volumePercent = Math.min((average - threshold) * 2, 100);
+            }
+
+            vuLeft.style.width = volumePercent + '%';
+            vuRight.style.width = volumePercent + '%';
+
+            requestAnimationFrame(updateVolumeBar);
+        }
+
+        // مراقبة الصوت
+        function checkVolume() {
+            if (!analyser) return;
+            
+            analyser.getByteFrequencyData(dataArray);
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+            }
+            let average = sum / dataArray.length;
+            const threshold = 15;
+
+            if (average > threshold) {
+                // المستخدم بيتكلم
+                if (isIdleMode) {
+                    stopIdleMode();
+                    startListeningMode();
+                }
+                if (isBoredomPlaying) {
+                    stopBoredomSound();
+                }
+                clearTimeout(silenceTimer);
+            } else {
+                // المستخدم ساكت
+                if (!isIdleMode) {
+                    if (!silenceTimer) {
+                        silenceTimer = setTimeout(() => {
+                            stopListeningMode();
+                            if (!isBoredomPlaying) {
+                                startBoredomMode();
+                            }
+                            silenceTimer = null;
+                        }, 2000);
+                    }
+                }
+            }
+
+            requestAnimationFrame(checkVolume);
+        }
+
+        // === دوال حالات الروبوت ===
+        function startIdleMode() {
+            if (!isStarted) return;
+            isIdleMode = true;
+            statusMsg.innerText = "🤔 يفكر... (123)";
+            
+            eyes.forEach(eye => {
+                eye.classList.remove('listening', 'confused');
+                eye.classList.add('thinking');
+            });
+
+            if (!isBoredomPlaying) {
+                idleAudio = new Audio(AUDIO_THINK_URL);
+                idleAudio.loop = true;
+                idleAudio.play().catch(e => console.log("خطأ 123:", e));
+            }
+        }
+
+        function stopIdleMode() {
+            isIdleMode = false;
+            if (idleAudio) {
+                idleAudio.pause();
+                idleAudio.currentTime = 0;
+                idleAudio = null;
+            }
+        }
+
+        function startListeningMode() {
+            statusMsg.innerText = "🎤 أسمعك!";
+            eyes.forEach(eye => {
+                eye.classList.remove('thinking', 'confused');
+                eye.classList.add('listening');
+            });
+        }
+
+        function stopListeningMode() {
+            eyes.forEach(eye => {
+                eye.classList.remove('listening', 'confused');
+            });
+        }
+
+        function activateConfusedMode() {
+            statusMsg.innerText = "😕 مش فاهم!";
+            eyes.forEach(eye => {
+                eye.classList.remove('thinking', 'listening');
+                eye.classList.add('confused');
+            });
+        }
+
+        function startBoredomMode() {
+            if (isBoredomPlaying || !isStarted) return;
+            
+            isBoredomPlaying = true;
+            isIdleMode = false;
+            if (idleAudio) {
+                idleAudio.pause();
+                idleAudio.currentTime = 0;
+                idleAudio = null;
+            }
+
+            statusMsg.innerText = "😴 زهقت... (زهق)";
+            
+            eyes.forEach(eye => {
+                eye.classList.remove('thinking', 'listening', 'confused');
+                eye.classList.add('thinking');
+            });
+
+            boredomAudio = new Audio(AUDIO_BOREDOM_URL);
+            boredomAudio.loop = false;
+            boredomAudio.play().catch(e => {
+                console.log("خطأ زهق:", e);
+                isBoredomPlaying = false;
+                startIdleMode();
+            });
+
+            boredomAudio.onended = function() {
+                stopBoredomSound();
+            };
+        }
+
+        function stopBoredomSound() {
+            if (boredomAudio) {
+                boredomAudio.pause();
+                boredomAudio.currentTime = 0;
+                boredomAudio = null;
+            }
+            isBoredomPlaying = false;
+            startIdleMode();
+        }
+
+        function playNormalAudio(filename) {
+            if (audioContext && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+
+            const audio = new Audio(filename);
+            audio.play().then(() => {
+                statusMsg.innerText = `▶️ يشغل: ${filename}`;
+            }).catch((error) => {
+                console.log("الرابط غير موجود:", filename);
+                activateConfusedMode();
+
+                const errorAudio = new Audio(AUDIO_ERROR_URL);
+                errorAudio.play().catch(() => {
+                    statusMsg.innerText = `❌ رابط غير صحيح!`;
+                });
+
+                errorAudio.onended = function() {
+                    eyes.forEach(eye => { eye.classList.remove('confused'); });
+                    startIdleMode();
+                };
+            });
+        }
+
+        function speakTime() {
+            if (!isStarted) return;
+            stopIdleMode();
+            startListeningMode();
+            statusMsg.innerText = "🕒 جاري قراءة الوقت...";
+
+            if (audioContext && audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+
+            const now = new Date();
+            let hours = now.getHours();
+            const minutes = now.getMinutes();
+            const ampm = hours >= 12 ? 'مساءً' : 'صباحاً';
+            hours = hours % 12;
+            hours = hours ? hours : 12;
+            const minutesStr = minutes < 10 ? '0' + minutes : minutes;
+
+            const timeString = `الساعة الآن ${hours} و ${minutesStr} ${ampm}`;
+
+            const utterance = new SpeechSynthesisUtterance(timeString);
+            utterance.lang = 'ar-SA';
+            utterance.rate = 0.9;
+
+            utterance.onend = function() {
+                statusMsg.innerText = "⏱️ انتهى الوقت";
+                eyes.forEach(eye => { eye.classList.remove('listening'); });
+                setTimeout(() => {
+                    startIdleMode();
+                }, 1000);
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // === نظام التعرف على الكلام المستمر ===
+        function startSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) { return; }
+
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'ar-EG';
+            recognition.continuous = true;
+            recognition.interimResults = false;
+
+            recognition.onresult = function(event) {
+                const lastResult = event.results.length - 1;
+                const transcript = event.results[lastResult][0].transcript.trim().toLowerCase();
+                
+                statusMsg.innerText = `سمعت: "${transcript}"`;
+                
+                if (transcript.length > 0) {
+                    if (transcript.includes("الساعة") || transcript.includes("الوقت") || transcript.includes("كام الساعة") || transcript.includes("كم الساعة")) {
+                        speakTime();
+                    } else {
+                        playNormalAudio(transcript + ".mp3");
+                    }
+                }
+            };
+
+            recognition.onerror = function(event) {
+                setTimeout(() => {
+                    try { recognition.stop(); } catch(e) {}
+                    startSpeechRecognition();
+                }, 1000);
+            };
+
+            recognition.onend = function() {
+                setTimeout(() => {
+                    if (!isIdleMode) {
+                        startSpeechRecognition();
+                    }
+                }, 500);
+            };
+
+            recognition.start();
+        }
+    </script>
+</body>
+</html>
